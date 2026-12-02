@@ -15,7 +15,7 @@
         pname = "tembo-mcp";
         version = "0.2.0";
         src = ./.;
-        npmDepsHash = "sha256-1iiH8k4XK/bS31h3G3jmNeCMwNFu/etIsf81fdNbdo4=";
+        npmDepsHash = "sha256-j7mo8Kxj339vSu6p2nRkggM/jLS5Od5ttBJvLFt+VB0=";
         npmBuildScript = "build";
       };
     });
