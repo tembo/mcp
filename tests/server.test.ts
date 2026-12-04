@@ -184,6 +184,7 @@ describe('OpenAPI-generated MCP', () => {
     const cases = [
       ['create-bot', bot, 'POST', base, bot],
       ['list-bots', {}, 'GET', base, undefined],
+      ['create-bot-message', { botId, content: 'Please report progress.' }, 'POST', `${base}/${botId}/messages`, { content: 'Please report progress.' }],
       ['retrieve-bot', { botId }, 'GET', `${base}/${botId}`, undefined],
       ['update-bot', { botId, name: 'Renamed' }, 'PATCH', `${base}/${botId}`, { name: 'Renamed' }],
       ['create-bot-routine', { botId, ...routine }, 'POST', routines, routine],
