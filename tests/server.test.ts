@@ -7,7 +7,7 @@ import { ToolsManager } from '@ivotoby/openapi-mcp-server';
 import type { ExtendedTool } from '@ivotoby/openapi-mcp-server';
 import { createApp } from '../src/app.js';
 import { loadConfig, loadStdioConfig } from '../src/config.js';
-import { createCatalog, generatorConfig, validateOpenApi } from '../src/openapi.js';
+import { createCatalog, generatorConfig, loadOpenApi, validateOpenApi } from '../src/openapi.js';
 import { spec } from './spec.js';
 
 const requests: { method: string; path: string; query: string; token: string; agentOrganizationId?: string; body?: unknown }[] = [];
@@ -51,7 +51,9 @@ before(async () => {
   });
   upstream.all('/public-api/*', async (context) => {
     const token = context.req.header('Authorization') ?? '';
-    requests.push({ method: context.req.method, path: context.req.path, query: new URL(context.req.url).search, token, agentOrganizationId: context.req.header('X-Agent-Org-Id'), body: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(context.req.method) ? await context.req.json() : undefined });
+    const body = await context.req.text();
+    requests.push({ method: context.req.method, path: context.req.path, query: new URL(context.req.url).search, token, agentOrganizationId: context.req.header('X-Agent-Org-Id'), body: body ? JSON.parse(body) : undefined });
+    if (token === 'Bearer other-user' && context.req.path.startsWith('/public-api/v1/bots/')) return context.json({}, 404);
     if (context.req.path.endsWith('/forbidden')) return context.json({ token: 'secret-do-not-return', error: 'private internals' }, 403);
     return context.json({ ok: true });
   });
@@ -168,6 +170,44 @@ describe('OpenAPI-generated MCP', () => {
     assert.equal(requests[2]?.path, '/public-api/v1/widgets/widget-2');
     assert.equal(requests[4]?.query, '?force=true');
     assert.deepEqual(requests[4]?.body, { content: 'hello', settings: { nested: true } });
+  });
+
+  it('dispatches the bundled bot tools with the API key, path IDs and schedule bodies', async () => {
+    const application = await createApp(config, await loadOpenApi(config));
+    const botId = '10000000-0000-4000-8000-000000000001';
+    const routineId = '20000000-0000-4000-8000-000000000001';
+    const bot = { name: 'Test bot', projectId: 'project-1', instructions: 'Report progress.' };
+    const routine = { name: 'Weekdays', instructions: 'Check progress.', schedule: { type: 'repeat', cron: '0 9 * * 1-5', timezone: 'Europe/Paris' } };
+    const once = { ...routine, schedule: { type: 'once', runAt: '2027-01-01T10:00:00Z' } };
+    const base = '/public-api/v1/bots';
+    const routines = `${base}/${botId}/routines`;
+    const cases = [
+      ['create-bot', bot, 'POST', base, bot],
+      ['list-bots', {}, 'GET', base, undefined],
+      ['retrieve-bot', { botId }, 'GET', `${base}/${botId}`, undefined],
+      ['update-bot', { botId, name: 'Renamed' }, 'PATCH', `${base}/${botId}`, { name: 'Renamed' }],
+      ['create-bot-routine', { botId, ...routine }, 'POST', routines, routine],
+      ['create-bot-routine', { botId, ...once }, 'POST', routines, once],
+      ['list-bot-routines', { botId }, 'GET', routines, undefined],
+      ['update-bot-routine', { botId, routineId, paused: true }, 'PATCH', `${routines}/${routineId}`, { paused: true }],
+      ['delete-bot-routine', { botId, routineId }, 'DELETE', `${routines}/${routineId}`, undefined],
+    ] as const;
+    for (const [name, args, method, path, body] of cases) {
+      const response = await rpc('tools/call', { name, arguments: args }, 'api-key', application);
+      assert.deepEqual((await response.json()).result.structuredContent, { data: { ok: true } }, name);
+      assert.deepEqual(requests.at(-1), { method, path, body, query: '', token: 'Bearer api-key', agentOrganizationId: undefined });
+    }
+
+    const foreign = await rpc('tools/call', { name: 'retrieve-bot', arguments: { botId } }, 'other-user', application);
+    assert.equal((await foreign.json()).result.isError, true);
+    assert.equal(requests.at(-1)?.token, 'Bearer other-user');
+
+    const call = { name: 'create-bot-routine', arguments: { botId, ...routine, schedule: { type: 'once' } } };
+    const invalid = await (await rpc('tools/call', call, 'api-key', application)).json();
+    assert.ok(invalid.error || invalid.result?.isError);
+    assert.equal((await rpc('tools/call', call, 'revoked', application)).status, 401);
+    assert.equal((await rpc('tools/call', call, 'removed', application)).status, 403);
+    assert.equal(requests.length, cases.length + 1);
   });
 
   it('retains schemas from OpenAPI references', async () => {
