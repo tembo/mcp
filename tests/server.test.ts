@@ -53,6 +53,8 @@ before(async () => {
     const token = context.req.header('Authorization') ?? '';
     requests.push({ method: context.req.method, path: context.req.path, query: new URL(context.req.url).search, token, agentOrganizationId: context.req.header('X-Agent-Org-Id'), body: ['POST', 'PUT', 'PATCH', 'DELETE'].includes(context.req.method) ? await context.req.json() : undefined });
     if (context.req.path.endsWith('/forbidden')) return context.json({ token: 'secret-do-not-return', error: 'private internals' }, 403);
+    if (context.req.path.endsWith('/rejected')) return context.json({ error: 'content must not be empty' }, 400);
+    if (context.req.path.endsWith('/broken')) return context.json({ error: 'private internals', stack: 'secret-do-not-return' }, 500);
     return context.json({ ok: true });
   });
   await new Promise<void>((resolve) => { backend = serve({ fetch: upstream.fetch, hostname: '127.0.0.1', port: 0 }, () => resolve()); });
@@ -210,11 +212,25 @@ describe('OpenAPI-generated MCP', () => {
     assert.equal(requests.length, 0);
   });
 
-  it('sanitizes upstream auth errors', async () => {
-    const response = await (await rpc('tools/call', { name: toolName('GET', '/v1/widgets/{widgetId}'), arguments: { widgetId: 'forbidden' } })).json();
-    assert.equal(response.result.isError, true);
-    assert.ok(!JSON.stringify(response).includes('secret-do-not-return'));
-    assert.ok(!JSON.stringify(response).includes('private internals'));
+  it('sanitizes upstream auth and server errors', async () => {
+    for (const widgetId of ['forbidden', 'broken']) {
+      for (const method of ['GET', 'DELETE']) {
+        const response = await (await rpc('tools/call', { name: toolName(method, '/v1/widgets/{widgetId}'), arguments: { widgetId, ...(method === 'DELETE' ? { content: 'delete' } : {}) } })).json();
+        assert.equal(response.result.isError, true);
+        assert.ok(!JSON.stringify(response).includes('secret-do-not-return'));
+        assert.ok(!JSON.stringify(response).includes('private internals'));
+      }
+    }
+  });
+
+  it('returns the status and message of rejected requests so callers can correct them', async () => {
+    for (const method of ['GET', 'DELETE']) {
+      const response = await (await rpc('tools/call', { name: toolName(method, '/v1/widgets/{widgetId}'), arguments: { widgetId: 'rejected', ...(method === 'DELETE' ? { content: 'delete' } : {}) } })).json();
+      assert.equal(response.result.isError, true);
+      const text = response.result.content.map((item: { text: string }) => item.text).join('\n');
+      assert.ok(text.includes('400'), method);
+      assert.ok(text.includes('content must not be empty'), method);
+    }
   });
 });
 

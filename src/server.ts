@@ -104,8 +104,8 @@ export function createServer(catalog: Catalog, options: { apiUrl: string; token:
         : await client.executeApiCall(entry.id, validated.data);
       if (Buffer.byteLength(JSON.stringify(data ?? null)) > 1024 * 1024) return failure('API result exceeds 1 MiB; narrow the query or use API pagination. Do not automatically retry a write.');
       return result(data);
-    } catch {
-      return failure('Tembo API request failed. Check operation arguments, permissions, and service availability. Do not automatically retry a write.');
+    } catch (error) {
+      return failure(describeApiFailure(error));
     }
   });
   return server;
@@ -147,7 +147,48 @@ async function executeDeleteWithBody(
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) throw new Error(`API request failed (${response.status})`);
+  if (!response.ok) throw new ApiResponseError(response.status, parseBody(await response.text().catch(() => '')));
   if (response.status === 204) return null;
   return response.json();
+}
+
+/** A response the API rejected or failed to serve. */
+class ApiResponseError extends Error {
+  constructor(readonly status: number, readonly body: unknown) {
+    super(`API request failed (${status})`);
+  }
+}
+
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * The generator's client reports a failed response only as text, "API request failed: <reason> (<status>: <body>)",
+ * with 401 and 403 bodies already redacted and long bodies truncated.
+ */
+function responseError(error: unknown): ApiResponseError | undefined {
+  if (error instanceof ApiResponseError) return error;
+  const match = error instanceof Error ? /^API request failed: [^(]*\((\d{3}): ([\s\S]*)\)$/.exec(error.message) : null;
+  return match ? new ApiResponseError(Number(match[1]), parseBody(match[2] ?? '')) : undefined;
+}
+
+/**
+ * Explains a failed call so the caller can correct it. Client errors carry the API's own message, which is what
+ * the caller would see calling the API directly. Bodies of 401 and 403 responses (which can describe credentials)
+ * and of server errors stay hidden.
+ */
+function describeApiFailure(error: unknown): string {
+  const response = responseError(error);
+  if (!response || response.status >= 500 || response.status === 401 || response.status === 403) {
+    return `Tembo API request failed${response ? ` (${response.status})` : ''}. Check operation arguments, permissions, and service availability. Do not automatically retry a write.`;
+  }
+  const { body } = response;
+  const fields = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  const message = typeof body === 'string' ? body : typeof fields.error === 'string' ? fields.error : typeof fields.message === 'string' ? fields.message : JSON.stringify(body);
+  return `Tembo API rejected the request (${response.status}): ${message.slice(0, 1000)}`;
 }
