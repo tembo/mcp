@@ -66632,59 +66632,62 @@
                     "maxLength": 20000
                   },
                   "look": {
-                    "oneOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "head"
-                          },
-                          "shape": {
-                            "type": "string",
-                            "maxLength": 40
-                          },
-                          "color": {
-                            "type": "string",
-                            "pattern": "^#[0-9a-fA-F]{6}$"
-                          },
-                          "icon": {
-                            "type": "string",
-                            "maxLength": 40
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "shape",
-                          "color"
-                        ],
-                        "additionalProperties": false
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "head"
                       },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "icon"
-                          },
-                          "symbol": {
-                            "type": "string",
-                            "maxLength": 40
-                          },
-                          "color": {
-                            "type": "string",
-                            "pattern": "^#[0-9a-fA-F]{6}$"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "symbol",
-                          "color"
+                      "shape": {
+                        "type": "string",
+                        "enum": [
+                          "orb",
+                          "tab",
+                          "slab",
+                          "hex",
+                          "diamond",
+                          "prism",
+                          "visor",
+                          "gem",
+                          "shard",
+                          "lock",
+                          "vault",
+                          "cloud",
+                          "flower",
+                          "clover",
+                          "badge",
+                          "burst",
+                          "gear",
+                          "spark"
                         ],
-                        "additionalProperties": false
+                        "description": "The head's shape."
+                      },
+                      "color": {
+                        "type": "string",
+                        "enum": [
+                          "#E5484D",
+                          "#F76B15",
+                          "#FFC53D",
+                          "#8DB600",
+                          "#2FA84F",
+                          "#0FB5AE",
+                          "#38BDF8",
+                          "#3E63DD",
+                          "#8E4EC6",
+                          "#E93D82",
+                          "#A0663A",
+                          "#2B2D31"
+                        ],
+                        "description": "The head's color: Red #E5484D, Orange #F76B15, Yellow #FFC53D, Lime #8DB600, Green #2FA84F, Teal #0FB5AE, Sky #38BDF8, Blue #3E63DD, Violet #8E4EC6, Pink #E93D82, Brown #A0663A, Graphite #2B2D31."
                       }
+                    },
+                    "required": [
+                      "kind",
+                      "shape",
+                      "color"
                     ],
-                    "description": "The Bot's drawn avatar: a colored head shape, optionally with an icon on its screen, or a colored icon. Omit for a head picked from the Bot's ID."
+                    "additionalProperties": false,
+                    "description": "The Bot's drawn avatar: a head in one of the shapes and colors its look picker offers. Omit for a head picked from the Bot's ID."
                   }
                 },
                 "required": [
@@ -67045,8 +67048,8 @@
     "/v1/bots/{botId}": {
       "patch": {
         "operationId": "updateBot",
-        "summary": "Change a Bot's instructions, name, model, effort or fast mode",
-        "description": "Change a Bot's instructions, name, project, look, model, effort or fast mode. Only the Bot's owner can change it. Omitted fields keep their values.",
+        "summary": "Change a Bot's instructions, name, avatar, model, effort or fast mode",
+        "description": "Change a Bot's instructions, name, project, look (its drawn avatar), model, effort or fast mode. Only the Bot's owner can change it. Omitted fields keep their values. An uploaded profile image shows instead of the look until deleteBotIcon removes it.",
         "tags": [
           "Bots"
         ],
@@ -67057,7 +67060,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Change a Bot's instructions, name, model, effort or fast mode",
+            "description": "Change a Bot's instructions, name, avatar, model, effort or fast mode",
             "content": {
               "application/json": {
                 "schema": {
@@ -67366,59 +67369,62 @@
                   "look": {
                     "anyOf": [
                       {
-                        "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "const": "head"
-                              },
-                              "shape": {
-                                "type": "string",
-                                "maxLength": 40
-                              },
-                              "color": {
-                                "type": "string",
-                                "pattern": "^#[0-9a-fA-F]{6}$"
-                              },
-                              "icon": {
-                                "type": "string",
-                                "maxLength": 40
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "shape",
-                              "color"
-                            ],
-                            "additionalProperties": false
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "head"
                           },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "const": "icon"
-                              },
-                              "symbol": {
-                                "type": "string",
-                                "maxLength": 40
-                              },
-                              "color": {
-                                "type": "string",
-                                "pattern": "^#[0-9a-fA-F]{6}$"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "symbol",
-                              "color"
+                          "shape": {
+                            "type": "string",
+                            "enum": [
+                              "orb",
+                              "tab",
+                              "slab",
+                              "hex",
+                              "diamond",
+                              "prism",
+                              "visor",
+                              "gem",
+                              "shard",
+                              "lock",
+                              "vault",
+                              "cloud",
+                              "flower",
+                              "clover",
+                              "badge",
+                              "burst",
+                              "gear",
+                              "spark"
                             ],
-                            "additionalProperties": false
+                            "description": "The head's shape."
+                          },
+                          "color": {
+                            "type": "string",
+                            "enum": [
+                              "#E5484D",
+                              "#F76B15",
+                              "#FFC53D",
+                              "#8DB600",
+                              "#2FA84F",
+                              "#0FB5AE",
+                              "#38BDF8",
+                              "#3E63DD",
+                              "#8E4EC6",
+                              "#E93D82",
+                              "#A0663A",
+                              "#2B2D31"
+                            ],
+                            "description": "The head's color: Red #E5484D, Orange #F76B15, Yellow #FFC53D, Lime #8DB600, Green #2FA84F, Teal #0FB5AE, Sky #38BDF8, Blue #3E63DD, Violet #8E4EC6, Pink #E93D82, Brown #A0663A, Graphite #2B2D31."
                           }
+                        },
+                        "required": [
+                          "kind",
+                          "shape",
+                          "color"
                         ],
-                        "description": "The Bot's drawn avatar: a colored head shape, optionally with an icon on its screen, or a colored icon. Omit for a head picked from the Bot's ID."
+                        "additionalProperties": false,
+                        "description": "The Bot's drawn avatar: a head in one of the shapes and colors its look picker offers. Omit for a head picked from the Bot's ID."
                       },
                       {
                         "type": "null"
@@ -68003,6 +68009,44 @@
                       },
                       "additionalProperties": {}
                     },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "slack"
+                            },
+                            "channel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "isDm": {
+                              "type": "boolean"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "channel",
+                            "isDm",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "events": {
                       "type": "array",
                       "items": {
@@ -68058,6 +68102,7 @@
                     "content",
                     "createdBy",
                     "data",
+                    "source",
                     "events",
                     "processed",
                     "waiting",
@@ -68357,6 +68402,44 @@
                             },
                             "additionalProperties": {}
                           },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "slack"
+                                  },
+                                  "channel": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "isDm": {
+                                    "type": "boolean"
+                                  },
+                                  "url": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "channel",
+                                  "isDm",
+                                  "url"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "events": {
                             "type": "array",
                             "items": {
@@ -68412,6 +68495,7 @@
                           "content",
                           "createdBy",
                           "data",
+                          "source",
                           "events",
                           "processed",
                           "waiting",
