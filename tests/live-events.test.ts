@@ -2,7 +2,7 @@ import { after, before, beforeEach, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-import type { Socket } from 'node:net';
+import { createConnection, type Socket } from 'node:net';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -39,6 +39,7 @@ const tickets = new Set<string>();
 const issued: string[] = [];
 const connected: string[] = [];
 const sockets = new Map<Socket, string | undefined>();
+let peerResets = 0;
 
 function send(socket: Socket, value: unknown, raw = false) {
   const payload = Buffer.from(raw ? String(value) : JSON.stringify(value));
@@ -85,6 +86,12 @@ before(async () => {
     response.end('{"error":"Not found"}');
   });
   backend.on('upgrade', (request, socket: Socket) => {
+    // Upgraded sockets belong to this fixture, including rejected upgrades.
+    // Closing/aborting a client can reset TCP instead of completing a WS close.
+    socket.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ECONNRESET') throw error;
+      peerResets++;
+    });
     const url = new URL(request.url!, 'http://localhost');
     const ticket = url.searchParams.get('ticket') ?? '';
     if (url.pathname !== '/public-api/v1/live' || !tickets.has(ticket) || rejectUpgrade) return void socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
@@ -340,4 +347,24 @@ it('shares one upstream per caller/session without duplicating deltas or stoppin
     await two.close();
     await waitFor(() => sockets.size === 0);
   } finally { await first.client.close(); await second.client.close(); }
+});
+
+it('releases an upgraded fixture socket when its peer resets the connection', async () => {
+  const response = await fetch(`${apiUrl}/v1/live`, { method: 'POST', headers: { Authorization: 'Bearer api-key' } });
+  const { ticket } = await response.json() as { ticket: string };
+  const target = new URL(apiUrl);
+  const peer = createConnection({ host: target.hostname, port: Number(target.port) });
+  try {
+    await new Promise<void>((resolve, reject) => { peer.once('connect', resolve); peer.once('error', reject); });
+    const handshake = new Promise<void>((resolve, reject) => { peer.once('data', () => resolve()); peer.once('error', reject); });
+    peer.write(`GET ${target.pathname}/v1/live?ticket=${ticket} HTTP/1.1\r\nHost: ${target.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+    await within(handshake);
+    await waitFor(() => sockets.size === 1);
+    const socket = [...sockets.keys()][0]!;
+    const unexpected = Object.assign(new Error('Unexpected fixture failure'), { code: 'EIO' });
+    assert.throws(() => socket.emit('error', unexpected), error => error === unexpected);
+    const resetsBefore = peerResets;
+    peer.resetAndDestroy();
+    await waitFor(() => peerResets === resetsBefore + 1 && sockets.size === 0);
+  } finally { peer.destroy(); }
 });
