@@ -7,7 +7,7 @@ import { ToolsManager } from '@ivotoby/openapi-mcp-server';
 import type { ExtendedTool } from '@ivotoby/openapi-mcp-server';
 import { createApp } from '../src/app.js';
 import { loadConfig, loadStdioConfig } from '../src/config.js';
-import { createCatalog, generatorConfig, validateOpenApi } from '../src/openapi.js';
+import { createCatalog, generatorConfig, loadOpenApi, validateOpenApi } from '../src/openapi.js';
 import { spec } from './spec.js';
 
 const requests: { method: string; path: string; query: string; token: string; agentOrganizationId?: string; body?: unknown }[] = [];
@@ -170,6 +170,29 @@ describe('OpenAPI-generated MCP', () => {
     assert.equal(requests[2]?.path, '/public-api/v1/widgets/widget-2');
     assert.equal(requests[4]?.query, '?force=true');
     assert.deepEqual(requests[4]?.body, { content: 'hello', settings: { nested: true } });
+  });
+
+  it('creates Bots without a project and distinguishes a null project from an omitted one on update', async () => {
+    const bundled = await createApp(config, await loadOpenApi({ apiUrl: config.apiUrl }));
+    const botId = '2b9c3e1a-7d4f-4c2a-9e8b-1f0a6c5d4e3b';
+    const calls: [string, Record<string, unknown>][] = [
+      ['create-bot', { name: 'Synthetic Bot' }],
+      ['create-bot', { name: 'Synthetic Bot', projectId: null }],
+      ['update-bot', { botId, projectId: null }],
+      ['update-bot', { botId, name: 'Renamed' }],
+      ['update-bot', { botId, projectId: 'project-1' }],
+    ];
+    for (const [name, args] of calls) {
+      const result = await (await rpc('tools/call', { name, arguments: args }, 'writer', bundled)).json();
+      assert.equal(result.result.isError, undefined, JSON.stringify(result));
+    }
+    assert.deepEqual(requests.map((request) => request.body), [
+      { name: 'Synthetic Bot' },
+      { name: 'Synthetic Bot', projectId: null },
+      { projectId: null },
+      { name: 'Renamed' },
+      { projectId: 'project-1' },
+    ]);
   });
 
   it('retains schemas from OpenAPI references', async () => {
