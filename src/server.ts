@@ -94,7 +94,7 @@ export function createServer(catalog: Catalog, options: { apiUrl: string; token:
     if (options.mode === 'compact' && (name === 'call_read_tool') !== entry.readOnly) return failure('Use the matching read or write tool for this operation');
     if (!entry.readOnly && !options.allowWrites) return failure('Write access requires explicit consent');
     const validated = entry.validate(parameters);
-    if (!validated.valid) return failure('Arguments do not match the operation schema; call get_tool_schema');
+    if (!validated.valid) return failure(`Arguments do not match the operation schema (${validated.errorMessage.replaceAll('data/', '')}); call get_tool_schema`);
     for (const [name, schema] of Object.entries(entry.executionTool.inputSchema.properties ?? {})) {
       if (schema && typeof schema === 'object' && 'x-parameter-location' in schema && schema['x-parameter-location'] === 'path' && ['.', '..'].includes(String(validated.data[name]))) return failure('Path parameters must not be dot segments');
     }
