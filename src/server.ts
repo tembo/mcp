@@ -10,6 +10,7 @@ export type ToolMode = 'compact' | 'all';
 const searchInput = z.object({ query: z.string().max(200).default(''), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(50).default(10) });
 const detailInput = z.object({ name: z.string().min(1) });
 const callInput = detailInput.extend({ arguments: z.record(z.string(), z.unknown()).default({}) });
+const REQUEST_TIMEOUT_MS = 30_000;
 const outputSchema = { type: 'object' as const, properties: { data: {} }, required: ['data'], additionalProperties: false };
 
 const compactTools: Tool[] = [
@@ -71,7 +72,7 @@ export function createServer(catalog: Catalog, options: { apiUrl: string; token:
     if (!Number.isSafeInteger(offset) || offset > tools.length) throw new Error('Invalid tools cursor');
     return { tools: tools.slice(offset, offset + 50), ...(offset + 50 < tools.length ? { nextCursor: String(offset + 50) } : {}) };
   });
-  server.setRequestHandler('tools/call', async (request) => {
+  server.setRequestHandler('tools/call', async (request, context) => {
     const { name, arguments: args = {} } = request.params;
     if (options.mode === 'compact' && name === 'search_tools') {
       const parsed = searchInput.safeParse(args);
@@ -99,8 +100,10 @@ export function createServer(catalog: Catalog, options: { apiUrl: string; token:
       if (schema && typeof schema === 'object' && 'x-parameter-location' in schema && schema['x-parameter-location'] === 'path' && ['.', '..'].includes(String(validated.data[name]))) return failure('Path parameters must not be dot segments');
     }
     try {
-      const data: unknown = entry.method === 'DELETE' && entry.hasRequestBody
-        ? await executeDeleteWithBody(options, entry, validated.data)
+      // The generated client drops DELETE bodies and gives up on every request after 30 seconds.
+      const holdMs = holdTime(entry, validated.data);
+      const data: unknown = holdMs || (entry.method === 'DELETE' && entry.hasRequestBody)
+        ? await executeWithFetch(options, entry, validated.data, AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(holdMs + REQUEST_TIMEOUT_MS)]))
         : await client.executeApiCall(entry.id, validated.data);
       if (Buffer.byteLength(JSON.stringify(data ?? null)) > 1024 * 1024) return failure('API result exceeds 1 MiB; narrow the query or use API pagination. Do not automatically retry a write.');
       return result(data);
@@ -111,10 +114,18 @@ export function createServer(catalog: Catalog, options: { apiUrl: string; token:
   return server;
 }
 
-async function executeDeleteWithBody(
+/** How long the API may hold a request open before it answers: the operation's `timeoutSeconds` query parameter, if it takes one. */
+function holdTime(entry: Catalog['entries'][number], parameters: Record<string, unknown>): number {
+  const schema: unknown = entry.executionTool.inputSchema.properties?.timeoutSeconds;
+  if (!schema || typeof schema !== 'object' || !('x-parameter-location' in schema) || schema['x-parameter-location'] !== 'query') return 0;
+  return Number(parameters.timeoutSeconds ?? ('default' in schema ? schema.default : 0)) * 1000;
+}
+
+async function executeWithFetch(
   options: { apiUrl: string; token: string; agentOrganizationId?: string },
   entry: Catalog['entries'][number],
   parameters: Record<string, unknown>,
+  signal: AbortSignal,
 ): Promise<unknown> {
   let path = entry.path;
   const query = new URLSearchParams();
@@ -136,16 +147,16 @@ async function executeDeleteWithBody(
   const url = new URL(`${options.apiUrl.replace(/\/$/, '')}${path}`);
   url.search = query.toString();
   const response = await fetch(url, {
-    method: 'DELETE',
+    method: entry.method,
     headers: {
       Authorization: `Bearer ${options.token}`,
-      'Content-Type': 'application/json',
+      ...(entry.hasRequestBody ? { 'Content-Type': 'application/json' } : {}),
       ...(options.agentOrganizationId ? { 'X-Agent-Org-Id': options.agentOrganizationId } : {}),
       ...headers,
     },
-    body: JSON.stringify(body),
+    ...(entry.hasRequestBody ? { body: JSON.stringify(body) } : {}),
     redirect: 'error',
-    signal: AbortSignal.timeout(30_000),
+    signal,
   });
   if (!response.ok) throw new ApiResponseError(response.status, parseBody(await response.text().catch(() => '')));
   if (response.status === 204) return null;

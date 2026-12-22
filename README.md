@@ -24,7 +24,7 @@ Set `MCP_TOOL_MODE=compact` to expose a four-tool compatibility interface instea
 
 For example, search for `sessions`, inspect a returned operation with `get_tool_schema`, then supply its exact name and arguments to the appropriate call tool. The server rejects unknown operation names, invalid arguments, and attempts to send a mutation through the read tool. It is not an arbitrary-URL HTTP proxy or a code-execution sandbox.
 
-`tools/list` paginates direct tools at 50 operations. Both modes reach the same public operations and enforce the same permissions. Tool results include structured `{ "data": ... }` output and a text representation for compatible clients; annotations are hints, not authorization rules.
+`tools/list` paginates direct tools at 50 operations. Both modes reach the same public operations and enforce the same permissions. API requests time out after 30 seconds, except operations that take a `timeoutSeconds` query parameter: those may hold the request open that much longer. Tool results include structured `{ "data": ... }` output and a text representation for compatible clients; annotations are hints, not authorization rules.
 
 ### Live session output
 
