@@ -1430,6 +1430,63 @@
         },
         "additionalProperties": {}
       },
+      "GithubCodeScanningAlertFilters": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "description": "Only trigger if the alert is in one of the repositories",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "actions": {
+            "description": "Only trigger when one of these things happens to the alert",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "created",
+                "reopened",
+                "reopened_by_user",
+                "appeared_in_branch",
+                "fixed",
+                "closed_by_user"
+              ]
+            }
+          },
+          "defaultBranchOnly": {
+            "description": "Only trigger for alerts on the repository's default branch, not on pull requests or other branches. GitHub doesn't send a branch when a user closes or reopens an alert, so those are skipped too.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "GithubSecretScanningAlertFilters": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "description": "Only trigger if the alert is in one of the repositories",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "actions": {
+            "description": "Only trigger when one of these things happens to the alert",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "created",
+                "reopened",
+                "resolved"
+              ]
+            }
+          }
+        },
+        "additionalProperties": {}
+      },
       "GithubIssueAssignedFilters": {
         "type": "object",
         "properties": {
@@ -3196,6 +3253,12 @@
             "$ref": "#/components/schemas/GithubDependabotAlertAssignedFilters"
           },
           {
+            "$ref": "#/components/schemas/GithubCodeScanningAlertFilters"
+          },
+          {
+            "$ref": "#/components/schemas/GithubSecretScanningAlertFilters"
+          },
+          {
             "$ref": "#/components/schemas/GithubIssueAssignedFilters"
           },
           {
@@ -4088,6 +4151,12 @@
           },
           {
             "$ref": "#/components/schemas/GithubDependabotAlertAssignedFilters"
+          },
+          {
+            "$ref": "#/components/schemas/GithubCodeScanningAlertFilters"
+          },
+          {
+            "$ref": "#/components/schemas/GithubSecretScanningAlertFilters"
           },
           {
             "$ref": "#/components/schemas/GithubIssueAssignedFilters"
@@ -12008,7 +12077,7 @@
       "delete": {
         "operationId": "deleteOrganizationMember",
         "summary": "Remove an organization member",
-        "description": "Remove an active member or revoke a pending invitation.",
+        "description": "Remove an active member or revoke a pending invitation. Pass `me` as the member ID to leave the organization.",
         "tags": [
           "Organizations"
         ],
@@ -27166,7 +27235,7 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
             },
             "required": true
           }
@@ -68657,7 +68726,7 @@
       "post": {
         "operationId": "createBot",
         "summary": "Create a Bot",
-        "description": "Create a Bot: a long-lived agent with a name and standing instructions that can be messaged. The caller becomes its owner, and it is private to them unless `share` names others. It needs the `bot:write` permission. `projectId` is optional: with an active project in this workspace, the sessions the Bot starts use its environment and repositories; without one, they start without a project unless the Bot names one. `model` defaults to claude-opus-5-5 with the model's default effort and fast mode off. With `templateId`, the Bot starts from that template: its name, instructions, look and model settings fill in whatever the request leaves out, and a template model the workspace lacks falls back to the default.",
+        "description": "Create a Bot: a long-lived agent with a name and standing instructions that can be messaged. The caller becomes its owner, and it is private to them unless `share` names others. It needs the `bot:write` permission. `projectId` is optional: with an active project in this workspace, the sessions the Bot starts use its environment and repositories; without one, they start without a project unless the Bot names one. `model` defaults to claude-opus-5-6 with the model's default effort and fast mode off. With `templateId`, the Bot starts from that template: its name, instructions, look and model settings fill in whatever the request leaves out, and a template model the workspace lacks falls back to the default.",
         "tags": [
           "Bots"
         ],
@@ -68938,7 +69007,7 @@
                 "type": "object",
                 "properties": {
                   "model": {
-                    "description": "The model the Bot runs on: a name from the list of Bot models. Defaults to claude-opus-5-5 when creating.",
+                    "description": "The model the Bot runs on: a name from the list of Bot models. Defaults to claude-opus-5-6 when creating.",
                     "type": "string"
                   },
                   "effort": {
@@ -69984,7 +70053,7 @@
                 "type": "object",
                 "properties": {
                   "model": {
-                    "description": "The model the Bot runs on: a name from the list of Bot models. Defaults to claude-opus-5-5 when creating.",
+                    "description": "The model the Bot runs on: a name from the list of Bot models. Defaults to claude-opus-5-6 when creating.",
                     "type": "string"
                   },
                   "effort": {
@@ -70624,6 +70693,324 @@
           },
           "404": {
             "description": "Bot not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true,
+            "description": "The Bot ID."
+          }
+        ]
+      }
+    },
+    "/v1/bots/{botId}/resume": {
+      "post": {
+        "operationId": "resumeBot",
+        "summary": "Resume a Bot's stopped turn",
+        "description": "Run a Bot's latest stopped turn again. Adds a message from the caller that quotes the stopped messages and asks the Bot to finish where it left off, then wakes it. Fails while the Bot is working, while messages wait to run, or when its latest turn wasn't stopped.",
+        "tags": [
+          "Bots"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Resume a Bot's stopped turn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "slack"
+                            },
+                            "channel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "isDm": {
+                              "type": "boolean"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "channel",
+                            "isDm",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "model_unavailable",
+                                "auth",
+                                "credits",
+                                "rate_limited",
+                                "context_limit",
+                                "tool_failed",
+                                "timeout",
+                                "slack_failed",
+                                "internal"
+                              ]
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "A plain-language title for what went wrong."
+                            },
+                            "message": {
+                              "type": "string",
+                              "description": "What happened and what to do, in one sentence."
+                            },
+                            "detail": {
+                              "description": "The underlying error, secrets redacted; only the Bot's owner sees it.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "sentryEventId": {
+                              "description": "Tembo's report of the error; only the Bot's owner sees it.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "title",
+                            "message",
+                            "detail",
+                            "sentryEventId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an `error` message: what failed and what to do."
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "number"
+                          },
+                          "eventType": {
+                            "type": "string"
+                          },
+                          "eventData": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "eventType",
+                          "eventData",
+                          "provider",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "processed": {
+                      "type": "boolean"
+                    },
+                    "waiting": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "role",
+                    "content",
+                    "createdBy",
+                    "data",
+                    "source",
+                    "error",
+                    "events",
+                    "processed",
+                    "waiting",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bot not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Bot is working, has messages waiting, or has no stopped turn",
             "content": {
               "application/json": {
                 "schema": {
