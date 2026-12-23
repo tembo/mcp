@@ -223,6 +223,13 @@ describe('OpenAPI-generated MCP', () => {
     }
   });
 
+  it('names the invalid argument when arguments do not match the operation schema', async () => {
+    const response = await (await rpc('tools/call', { name: toolName('GET', '/v1/widgets/{widgetId}'), arguments: { widgetId: 123 } })).json();
+    assert.equal(response.result.isError, true);
+    assert.ok(response.result.content[0].text.includes('widgetId'));
+    assert.equal(requests.length, 0);
+  });
+
   it('returns the status and message of rejected requests so callers can correct them', async () => {
     for (const method of ['GET', 'DELETE']) {
       const response = await (await rpc('tools/call', { name: toolName(method, '/v1/widgets/{widgetId}'), arguments: { widgetId: 'rejected', ...(method === 'DELETE' ? { content: 'delete' } : {}) } })).json();
