@@ -37,6 +37,25 @@ it('loads the bundled catalog without a reachable API and generates stable names
   assert.deepEqual([...first.byName.keys()], [...second.byName.keys()]);
 });
 
+it('validates skill sharing audiences and nullable Bot compaction limits from the bundled contract', async () => {
+  const catalog = await createCatalog(await loadOpenApi({ apiUrl: 'http://127.0.0.1:1' }), 'http://127.0.0.1:1');
+  const skill = catalog.byName.get('create-skill')!;
+  const body = { name: 'Review', description: 'Review code', files: [{ filename: 'SKILL.md', content: 'Review code.' }] };
+  assert.equal(skill.validate(body).valid, true);
+  for (const share of [[{ type: 'user', id: 'member-one' }], [{ type: 'team', id: 'team-one' }], [{ type: 'organization' }]]) {
+    assert.equal(skill.validate({ ...body, share }).valid, true);
+  }
+  for (const share of [[{ type: 'user' }], [{ type: 'team', id: 12 }], [{ type: 'organization', id: 'extra' }], Array(101).fill({ type: 'organization' })]) {
+    assert.equal(skill.validate({ ...body, share }).valid, false);
+  }
+  for (const name of ['create-bot', 'update-bot']) {
+    const bot = catalog.byName.get(name)!;
+    const args = name === 'update-bot' ? { botId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' } : { name: 'Review' };
+    for (const compactAtTokens of [null, 100_000, 2_000_000]) assert.equal(bot.validate({ ...args, compactAtTokens }).valid, true);
+    for (const compactAtTokens of [99_999, 2_000_001, 100_000.5, '100000']) assert.equal(bot.validate({ ...args, compactAtTokens }).valid, false);
+  }
+});
+
 it('loads an explicit local snapshot and fails closed on missing or invalid files', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'tembo-schema-'));
   const config = { apiUrl: 'http://127.0.0.1:1', schemaPath: join(directory, 'schema.json') };
